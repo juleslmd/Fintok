@@ -78,60 +78,108 @@
   }
   if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
-  // Transforme un texte (formules, symboles, emojis) en français parlé
-  function toSpeech(t) {
-    return (t || '')
-      .replace(/<[^>]+>/g, ' ').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ')
-      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{20E3}\u{200D}]/gu, ' ')
-      .replace(/(\d)[\s  ](?=\d{3}\b)/g, '$1')
-      .replace(/Md€/g, ' milliards d\'euros').replace(/M€/g, ' millions d\'euros').replace(/k\$/g, ' mille dollars')
-      .replace(/€/g, ' euros').replace(/\$/g, ' dollars').replace(/%/g, ' pour cent')
-      .replace(/[➜→⇒]/g, ', donc, ').replace(/≈/g, ' environ ').replace(/×/g, ' fois ').replace(/[−–]/g, ' moins ')
-      .replace(/≥/g, ' supérieur ou égal à ').replace(/≤/g, ' inférieur ou égal à ').replace(/ > /g, ' supérieur à ').replace(/ < /g, ' inférieur à ')
-      .replace(/≠/g, ' différent de ').replace(/=/g, ' égale ').replace(/\+/g, ' plus ').replace(/(\d)\s*\/\s*(\d)/g, '$1 sur $2').replace(/ \/ /g, ' sur ')
-      .replace(/e\^\(/g, 'exponentielle de (').replace(/\^/g, ' puissance ').replace(/²/g, ' carré').replace(/√/g, ' racine de ')
-      .replace(/β/g, ' bêta ').replace(/σ/g, ' sigma ').replace(/δ/g, ' delta ').replace(/Σ/g, ' somme de ').replace(/τ/g, ' tau ')
-      .replace(/[₀-₉]/g, d => ' ' + (d.charCodeAt(0) - 0x2080))
-      .replace(/\bVA\(/g, 'valeur actuelle de (').replace(/\bVAN\b/g, 'van').replace(/\bCMPC\b/g, 'C M P C').replace(/\bBPA\b/g, 'B P A')
-      .replace(/_/g, ' ').replace(/[()·•|*#]/g, ' ').replace(/\s+([,.!?;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
-  }
+  const toSpeech = window.FinSpeech.toSpeech;
   // Découpe en phrases courtes : pauses naturelles, et évite les coupures d'iOS sur les longs textes
   const chunks = t => (t.match(/[^.!?;:…]+[.!?;:…]*/g) || [t]).map(x => x.trim()).filter(x => /\w/.test(x));
 
-  // durée estimée d'une phrase (sert au mode muet et à la barre de progression)
-  const estimate = txt => Math.max(2200, (txt.split(/\s+/).length * 380 + 400) / S.speed);
+  /* ---------- Voix naturelle FinTok (audio pré-généré avec Piper) ---------- */
+  const NEURAL = '__fintok';
+  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
+  const AUD = { idx: null, el: new Audio(), blobs: new Map(), poll: null };
+  AUD.el.preload = 'auto'; AUD.el.setAttribute('playsinline', '');
+  fetch('audio/index.json').then(r => (r.ok ? r.json() : null)).then(j => { AUD.idx = j; renderVoices(); }).catch(() => {});
+  const useNeural = () => !!AUD.idx && load('voice', NEURAL) === NEURAL;
+  const clipFor = t => (useNeural() && AUD.idx[t]) || null;
+  function audioUrl(file) {
+    if (!AUD.blobs.has(file)) AUD.blobs.set(file, fetch('audio/' + file)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => URL.createObjectURL(b))
+      .catch(e => { AUD.blobs.delete(file); throw e; }));
+    return AUD.blobs.get(file);
+  }
+  // précharge l'audio du chapitre d'une carte (appelé pour la carte suivante)
+  function prefetch(el) {
+    const card = el && byId[el.dataset.id]; if (!card || !useNeural()) return;
+    const c = AUD.idx[window.FinSpeech.lines(card)[0]]; if (c) audioUrl(c[0]).catch(() => {});
+  }
+
+  // durée d'une phrase (barre de progression, mode muet) : exacte si l'audio existe, sinon estimée
+  const estimate = txt => {
+    const c = clipFor(txt);
+    return c ? ((c[2] - c[1]) * 1000 + 350) / S.speed : Math.max(2200, (txt.split(/\s+/).length * 380 + 400) / S.speed);
+  };
 
   let speakTimer = null, speakTok = 0;
-  function stopSpeech() { clearTimeout(speakTimer); speakTok++; if (hasTTS) speechSynthesis.cancel(); }
+  function stopSpeech() {
+    clearTimeout(speakTimer); clearInterval(AUD.poll); speakTok++;
+    if (hasTTS) speechSynthesis.cancel();
+    if (!AUD.el.paused) AUD.el.pause();
+  }
   function speak(text, done) {
     stopSpeech();
     const tok = speakTok;
-    let fired = false;
-    const once = () => { if (!fired && tok === speakTok) { fired = true; clearTimeout(speakTimer); done && done(); } };
-    const said = toSpeech(text);
-    if (S.muted || !hasTTS || !said) { speakTimer = setTimeout(once, estimate(said)); return; }
-    const parts = chunks(said);
-    let i = 0;
-    const next = () => {
-      if (tok !== speakTok) return;
-      if (i >= parts.length) return once();
-      const u = new SpeechSynthesisUtterance(parts[i++]);
-      u.lang = (voice && voice.lang) || 'fr-FR'; if (voice) u.voice = voice;
-      u.rate = S.speed; u.pitch = 1;
-      u.onend = () => setTimeout(next, 120); u.onerror = () => setTimeout(next, 0);
-      speechSynthesis.speak(u);
-    };
-    next();
-    // filet de sécurité si iOS ne déclenche pas onend
-    speakTimer = setTimeout(once, estimate(said) * 2.2 + 2500 + parts.length * 300);
+    let fired = false, mode = 'audio';
+    const once = () => { if (!fired && tok === speakTok) { fired = true; clearTimeout(speakTimer); clearInterval(AUD.poll); done && done(); } };
+    const clip = !S.muted && clipFor(text);
+    if (current) prefetch(current.nextElementSibling);
+    if (!clip) return system();
+
+    const [file, a, b] = clip, el = AUD.el;
+    const alive = () => tok === speakTok && mode === 'audio';
+    speakTimer = setTimeout(() => { if (alive()) system(); }, 9000); // réseau trop lent : voix de l'appareil
+    audioUrl(file)
+      .then(url => new Promise((res, rej) => {
+        if (!alive()) return;
+        if (el.dataset.f === file && el.readyState >= 1) return res();
+        el.dataset.f = file; el.src = url;
+        el.addEventListener('loadedmetadata', res, { once: true });
+        el.addEventListener('error', rej, { once: true });
+        el.load();
+      }))
+      .then(() => {
+        if (!alive()) return;
+        el.currentTime = Math.max(0, a - 0.02);
+        el.playbackRate = S.speed;
+        return el.play().then(() => {
+          if (!alive()) { el.pause(); return; }
+          clearTimeout(speakTimer);
+          speakTimer = setTimeout(once, ((b - a) * 1000 + 4000) / S.speed);
+          AUD.poll = setInterval(() => {
+            if (el.currentTime >= b + 0.08 || el.ended) { clearInterval(AUD.poll); el.pause(); once(); }
+          }, 40);
+        });
+      })
+      .catch(() => { if (alive()) { clearTimeout(speakTimer); system(); } });
+
+    // Voix de l'appareil (secours, ou si l'utilisateur la choisit)
+    function system() {
+      mode = 'system';
+      const said = toSpeech(text);
+      if (S.muted || !hasTTS || !said) { speakTimer = setTimeout(once, estimate(text || '')); return; }
+      const parts = chunks(said);
+      let i = 0;
+      const next = () => {
+        if (tok !== speakTok) return;
+        if (i >= parts.length) return once();
+        const u = new SpeechSynthesisUtterance(parts[i++]);
+        u.lang = (voice && voice.lang) || 'fr-FR'; if (voice) u.voice = voice;
+        u.rate = S.speed; u.pitch = 1;
+        u.onend = () => setTimeout(next, 120); u.onerror = () => setTimeout(next, 0);
+        speechSynthesis.speak(u);
+      };
+      next();
+      // filet de sécurité si iOS ne déclenche pas onend
+      speakTimer = setTimeout(once, estimate(said) * 2.2 + 2500 + parts.length * 300);
+    }
   }
 
   // Choix de la voix (dans le panneau Chapitres)
   function renderVoices() {
     const box = $('#voiceBox'); if (!box) return;
     const vs = frVoices().sort((a, b) => vScore(b) - vScore(a));
-    if (!vs.length) { box.innerHTML = '<small>Aucune voix française trouvée sur cet appareil.</small>'; return; }
-    box.innerHTML = `<select id="voiceSel">${vs.map(v => `<option value="${v.name}" ${voice && v.name === voice.name ? 'selected' : ''}>${v.name}${NOVELTY.test(v.name) ? ' 🤪' : ''} · ${v.lang}</option>`).join('')}</select>
+    const neural = useNeural();
+    if (!vs.length && !AUD.idx) { box.innerHTML = '<small>Aucune voix française trouvée sur cet appareil.</small>'; return; }
+    box.innerHTML = `<select id="voiceSel">${AUD.idx ? `<option value="${NEURAL}" ${neural ? 'selected' : ''}>✨ FinTok · voix naturelle</option>` : ''}${vs.map(v => `<option value="${v.name}" ${!neural && voice && v.name === voice.name ? 'selected' : ''}>${v.name}${NOVELTY.test(v.name) ? ' 🤪' : ''} · ${v.lang}</option>`).join('')}</select>
       <button id="voiceTest">▶︎ Tester</button>`;
     $('#voiceSel').onchange = e => { save('voice', e.target.value); pickVoice(); speak('Salut ! Voici ma voix pour t\'expliquer la finance.'); };
     $('#voiceTest').onclick = () => speak('La VAN, c\'est la valeur actuelle nette : 1 250 € aujourd\'hui, à 5 %.');
@@ -402,6 +450,7 @@
   $('#startBtn').onclick = () => {
     // iOS : la voix doit être lancée une première fois par un geste de l'utilisateur
     if (hasTTS) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); pickVoice(); }
+    AUD.el.src = SILENT; AUD.el.play().catch(() => {}); delete AUD.el.dataset.f;
     $('#splash').classList.add('gone');
     started = true;
     current = feed.firstElementChild;
