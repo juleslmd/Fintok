@@ -1,0 +1,167 @@
+/* SEMAINE 6 — Produits dérivés : payoffs, couverture et valorisation */
+add(
+  vid("s6-v1", "s6", "Pétrole à 126 $ : qui était protégé ? ✈️", [
+    ["Printemps 2026 : une guerre dans le Golfe fait passer le Brent de 68 à 126 dollars. Pour les compagnies aériennes, c'est la panique… enfin, pas pour toutes.",
+      E("🛢️") + BARS(["Févr.", 68, "68 $"], ["9 mars", 100, "100 $"], ["30 avr.", 126, "126 $"])],
+    ["easyJet et Ryanair avaient couvert 84 pour cent de leur carburant. Lufthansa, 77. Les compagnies américaines, presque rien.",
+      L(`easyJet · Ryanair : ${g("84 %")}`, `Lufthansa : ${g("77 %")}`, `Air France-KLM : ${y("69 %")}`, `American, United : ${p("~0 %")}`)],
+    ["Leur arme : les produits dérivés. Un contrat dont la valeur dépend d'autre chose : le sous-jacent. Une action, un indice, du pétrole, une devise…",
+      TAG("Produit dérivé") + M(`Valeur = f(${y("sous-jacent")})`)],
+    ["Trois usages : la couverture, pour réduire un risque qu'on a déjà ; la spéculation, pour parier avec peu de mise ; et l'arbitrage, pour un profit sans risque.",
+      L("🛡️ Couverture", "🎲 Spéculation", "⚖️ Arbitrage")],
+    ["Même instrument, objectif différent. Ce qui compte, c'est l'exposition avec laquelle tu le combines.",
+      B(`Même contrat,<br>${hl("autre objectif")}`)],
+  ], ["dérivés"]),
+
+  vid("s6-v2", "s6", "Forward vs option : obligation ou droit ? 🤝", [
+    ["Le forward : tu t'engages aujourd'hui à acheter, position longue, ou à vendre, position courte, à un prix K fixé, à la date T. Les deux parties DOIVENT échanger.",
+      E("🤝") + TAG("Forward = obligation") + T("Long : achète à K · Short : vend à K")],
+    ["En général, il ne coûte rien à la signature : K est choisi pour que le contrat vaille zéro. Le payoff du long, c'est S T moins K. Ce que le long gagne, le short le perd.",
+      F("Payoff long", "=", y("S_T − K")) + T("Jeu à somme nulle")],
+    ["L'option, elle, donne un droit. Le call : le droit d'acheter à K. Le put : le droit de vendre à K. On n'exerce que si c'est profitable.",
+      TAG("Option = droit") + VS(`📈 Call<br><b>droit d'acheter</b>`, `📉 Put<br><b>droit de vendre</b>`)],
+    ["Comme le vendeur de l'option ne peut que perdre à l'échéance, il exige un paiement d'avance : la prime.",
+      E("💶") + M(`Acheteur ➜ ${y("prime")} ➜ vendeur`)],
+    ["Européenne : exercice seulement à l'échéance. Américaine : à tout moment. Dans ce cours, on travaille avec des options européennes.",
+      L("🇪🇺 Européenne : à T seulement", "🇺🇸 Américaine : à tout moment", "🏝️ Bermudéenne : à des dates fixées")],
+  ], ["forward", "options"]),
+
+  flash("s6-f1", "s6", "Forward vs futures : 3 différences ?",
+    "<b>Forward</b> : de gré à gré, sur mesure, risque de <b>contrepartie</b>.<br><br><b>Futures</b> : marché organisé, standardisé, chambre de compensation, <b>mark-to-market</b> quotidien ➜ appels de marge.",
+    "Le forward est de gré à gré, sur mesure, avec un risque de contrepartie. Le futures est standardisé sur un marché organisé, avec une chambre de compensation et des appels de marge chaque jour."),
+
+  vid("s6-v3", "s6", "Payoff ≠ profit ⚠️", [
+    ["Deux flux, deux dates. La prime est payée aujourd'hui. Le payoff arrive à l'échéance. Et le profit, c'est le payoff moins la prime.",
+      F("Profit", "=", "Payoff", "−", y("Prime"))],
+    ["Le call long : payoff égal au maximum entre S T moins K, et zéro. Exemple : K égale 100, prime de 8 euros.",
+      TAG("Call long") + F("Payoff", "=", "max(S_T − K, 0)")],
+    ["Si l'action finit à 108, le call est exercé et paie 8… mais le profit est nul ! Le payoff ne fait que rembourser la prime. C'est le seuil de rentabilité.",
+      F("Seuil", "=", "K + C", "=", y("108"))],
+    ["La perte maximale de l'acheteur : la prime. Son gain : illimité. Pour le vendeur du call, c'est l'inverse : il gagne au mieux 8, et peut perdre sans limite.",
+      VS(`Call long<br><b>perte max 8</b>`, `Call short<br><b>perte ${p("illimitée")}</b>`)],
+    ["Le put long, lui, paie K moins S T quand l'action baisse. Avec K à 100 et une prime de 6, le seuil de rentabilité est à 94.",
+      TAG("Put long") + F("Payoff", "=", "max(K − S_T, 0)") + T("Seuil = K − P = 94")],
+  ], ["payoff"]),
+
+  quiz("s6-q1", "s6", "Put long, K = 50, prime 3. À l'échéance, S_T = 48. Ton profit ?",
+    ["+2", "−1", "+5", "−3"], 1,
+    "Payoff = 50 − 48 = 2 ; profit = 2 − 3 = <b>−1</b>. Le put est exercé mais tu perds quand même 1. Seuil de rentabilité : 47."),
+
+  quiz("s6-q2", "s6", "Tu as VENDU un call Intuit de prix d'exercice 40 $. L'action finit à 55 $. Que dois-tu payer ?",
+    ["0 $", "15 $", "55 $", "40 $"], 1,
+    "Le détenteur exerce : il achète à 40 une action qui vaut 55. Tu paies <b>15 $</b>. Si l'action finissait à 35 $, tu ne paierais rien."),
+
+  vid("s6-v4", "s6", "Se couvrir avec un forward 🔒", [
+    ["Règle d'or : on juge une couverture sur le paiement total, pas sur le dérivé seul. Paiement total égale position naturelle plus payoff du dérivé.",
+      E("🔒") + F("Total", "=", "sous-jacent", "+", y("dérivé"))],
+    ["Le producteur de pétrole craint une baisse : il prend un forward short. Le consommateur craint une hausse : il prend un forward long.",
+      VS(`🛢️ Producteur<br><b>forward short</b>`, `✈️ Compagnie<br><b>forward long</b>`)],
+    ["Exemple : une compagnie verrouille son carburant à 77 dollars le baril, comme Ryanair. Le pétrole monte à 126 : le forward rapporte 49 dollars. Coût net : 77.",
+      F("126", "−", "49", "=", g("77 $"))],
+    ["Mais si le pétrole avait chuté à 60, le forward aurait coûté 17 dollars. Coût net : toujours 77.",
+      F("60", "+", "17", "=", y("77 $")) + T("Coût fixe dans tous les scénarios")],
+    ["Le forward supprime le risque… y compris la chance d'un mouvement favorable. Gratuit à l'entrée, mais tu peux le regretter si le marché va dans ton sens.",
+      B(`Prix fixé à K ${g("🔒")}<br>Bonne surprise ${p("❌")}`)],
+  ], ["couverture"]),
+
+  vid("s6-v5", "s6", "Plancher & plafond avec les options 🏠", [
+    ["Avec une option, tu paies une prime pour garder le bon côté. Le producteur achète un put : c'est un plancher, un prix de vente minimum.",
+      E("🏠") + TAG("Put = plancher") + T("Recette ≥ K − prime")],
+    ["Exemple : put à 65 dollars, prime de 2. Même si le pétrole tombe à 50, le producteur touche au minimum 63 dollars par baril. Et si le pétrole monte à 80, il en profite.",
+      F("Plancher", "=", "65 − 2", "=", g("63 $"))],
+    ["La compagnie aérienne achète un call : c'est un plafond. Call à 75, prime de 5 : elle ne paiera jamais plus de 80 dollars par baril.",
+      TAG("Call = plafond") + F("Plafond", "=", "75 + 5", "=", g("80 $"))],
+    ["Si le pétrole tombe à 60, elle n'exerce pas et paie 65 en tout. Elle profite de la baisse, net de la prime.",
+      F("60 + 5", "=", y("65 $")) + T("La baisse profite toujours")],
+    ["Forward : gratuit, mais prix figé. Option : coûte une prime, mais garde le potentiel favorable. Le choix dépend de ce que tu crains et de ce que tu es prêt à payer.",
+      VS(`Forward<br><b>gratuit · figé</b>`, `Option<br><b>prime · flexible</b>`)],
+  ], ["couverture"]),
+
+  quiz("s6-q3", "s6", "Ton entreprise recevra 100 000 € dans un an et paie ses coûts en dollars. Pour te protéger d'une baisse de l'euro avec une option, tu…",
+    ["Achètes un call sur l'euro", "Achètes un put sur l'euro", "Vends un put sur l'euro", "Vends un call sur l'euro"], 1,
+    "Tu es naturellement <b>long en euros</b> : tu crains une baisse ➜ <b>put long</b> (droit de vendre tes euros à K). C'est un plancher."),
+
+  flash("s6-f2", "s6", "Pourquoi les couvertures sont-elles souvent imparfaites ?",
+    "1️⃣ Sous-jacent différent (kérosène vs brut)<br>2️⃣ Échéance différente<br>➜ <b>risque de base</b><br>3️⃣ Tailles standardisées<br>4️⃣ Appels de marge (risque de liquidité)",
+    "Un sous-jacent différent et une échéance différente créent un risque de base. S'y ajoutent les tailles standardisées et les appels de marge."),
+
+  quiz("s6-q4", "s6", "Long 125 futures (1000 barils chacun) à 60 $. Le prix tombe d'abord à 57,50 $, puis finit à 62,50 $. Profit total ?",
+    ["−312 500 $", "+312 500 $", "+62 500 $", "0 $"], 1,
+    "(62,50 − 60) × 125 000 = <b>+312 500 $</b>. Mais à 57,50 $, tu as dû verser 312 500 $ d'appels de marge : il faut la trésorerie pour tenir !"),
+
+  vid("s6-v6", "s6", "Le prix à terme sans boule de cristal 🔮", [
+    ["Question : quel K rend un forward de valeur nulle ? Réponse : aucune prévision nécessaire. On réplique.",
+      E("🔮") + TAG("Réplication") + M("Même payoff en T ➜ même prix aujourd'hui")],
+    ["Stratégie : emprunter S zéro, acheter l'actif, le garder. Coût aujourd'hui : zéro. En T, tu as l'actif et tu dois S zéro fois e puissance r T. Exactement un forward !",
+      L("Emprunter S₀ ➜ rembourser S₀·e^(rT)", "Acheter l'actif ➜ recevoir S_T") + F("F₀,T", "=", y("S₀ · e^(rT)"))],
+    ["Exemple : action à 100, taux de 4 pour cent, 6 mois. Le prix à terme juste est 102,02.",
+      F("100 × e^(0,04 × 0,5)", "=", g("102,02"))],
+    ["Si le marché cote 105 : cash and carry. Tu empruntes 100, achètes l'action et la vends à terme à 105. Profit certain : 2,98, sans mise.",
+      TAG("Cash and carry") + F("105 − 102,02", "=", g("2,98 sans risque"))],
+    ["Avec un revenu, comme un dividende, le prix à terme baisse. Avec des coûts de stockage, il monte. Et pour une devise : S fois e puissance r moins q, fois T.",
+      F("F", "=", "(S − I) e^(rT)") + F("F_devise", "=", "S · e^((r − q)T)")],
+  ], ["prix à terme"]),
+
+  flash("s6-f3", "s6", "Prix à terme F ≠ valeur du forward. Explique !",
+    "<b>F</b> = le K qui rend un <b>nouveau</b> forward de valeur nulle.<br><br><b>Valeur</b> d'un forward signé à K : (F − K) · e^(−r(T−t)).<br>Ex. K = 95, F = 100, 6 mois, 4 % ➜ <b>4,90</b>.",
+    "Le prix à terme est le K qui rend un nouveau contrat gratuit. La valeur d'un contrat existant, c'est la valeur actuelle de F moins K."),
+
+  quiz("s6-q5", "s6", "S₀ = 100, r = 4 % (continu), T = 6 mois. Le marché cote F = 100. Comment profiter de l'arbitrage ?",
+    ["Acheter l'action, vendre à terme", "Vendre à découvert, prêter, acheter à terme", "Rien, F est juste", "Acheter l'action et à terme"], 1,
+    "F juste = 102,02 > 100 ➜ forward trop bon marché : <b>reverse cash and carry</b>. Gain certain : 102,02 − 100 = 2,02."),
+
+  vid("s6-v7", "s6", "La parité put-call 🪞", [
+    ["Stratégie 1 : acheter l'action et un put. Stratégie 2 : acheter un call et placer la valeur actuelle de K. Les deux paient le maximum entre S T et K.",
+      VS(`Action + Put<br><b>max(S_T, K)</b>`, `Call + VA(K)<br><b>max(S_T, K)</b>`)],
+    ["Même payoff, donc même prix aujourd'hui. C'est la parité put-call.",
+      TAG("Parité put-call") + F("S + P", "=", y("C + K e^(−rT)"))],
+    ["Exemple : action à 100, K égale 110, 4 pour cent, 3 mois, call à 4,50. Le put doit valoir 13,41.",
+      F("P", "=", "4,50 + 110 e^(−0,01) − 100", "=", g("13,41"))],
+    ["Si le put cote 15, il est trop cher : tu le vends, achètes le call, vends l'action à découvert et places l'argent. Gain certain : 1,61.",
+      E("⚖️") + M(`Put à 15 ➜ ${p("trop cher")} ➜ le vendre`)],
+    ["Astuce : un call long plus un put short, c'est un forward déguisé. Et la parité tient quel que soit le modèle : pas besoin de Black-Scholes.",
+      F("C − P", "=", "S − K e^(−rT)") + T("Call long + put short = forward long")],
+  ], ["parité"]),
+
+  quiz("s6-q6", "s6", "Intrawest : S = 20 $, r = 8 % (continu), 1 an. Put K = 18 $ à 3,33 $, call identique à 7 $. Quelle stratégie d'arbitrage ?",
+    ["Acheter le call, vendre le put", "Vendre le call, acheter le put et l'action, emprunter", "Acheter call et put", "Pas d'arbitrage"], 1,
+    "C − P = 3,67 mais S − K e^(−rT) = 20 − 16,62 = 3,38 ➜ le call est trop cher. Vends le call, achète put + action, emprunte VA(K) : ≈ <b>0,29 $</b> par action."),
+
+  vid("s6-v8", "s6", "Valoriser un call : le modèle binomial 🌳", [
+    ["Une action vaut 100. Dans 6 mois, elle vaudra 125 ou 80. Un call à 100 paie donc 25 ou zéro. Combien vaut-il aujourd'hui ?",
+      E("🌳") + VS(`⬆️ 125<br><b>call = 25</b>`, `⬇️ 80<br><b>call = 0</b>`)],
+    ["On réplique avec delta actions et un emprunt B. L'écart d'action est 45, l'écart du call est 25 : delta égale 25 sur 45, soit 0,556 action.",
+      TAG("Ratio de couverture") + F("δ", "=", "25 / 45", "=", y("0,556"))],
+    ["L'emprunt rembourse 0,556 fois 80 dans l'état bas : B égale 43,35. Prix du call : 55,56 moins 43,35, soit 12,21.",
+      F("C", "=", "δS − B", "=", "55,56 − 43,35", "=", g("12,21"))],
+    ["Dans la réalité, l'action peut finir n'importe où. Il faut rééquilibrer delta en continu : c'est la réplication dynamique.",
+      TAG("Réplication dynamique") + T("δ ↑ quand S ↑ · δ ↓ quand S ↓")],
+    ["À la limite, on obtient Black, Scholes et Merton : prix Nobel 1997. N de d1, c'est le delta. Seule la volatilité doit être estimée.",
+      F("C", "=", "S·N(d₁)", "−", "K e^(−rT)·N(d₂)") + T("Ex. S = K = 100, T = 4 ans, σ = 30 %, r = 6 % ➜ C = 33,34")],
+  ], ["binomial", "BSM"]),
+
+  quiz("s6-q7", "s6", "Estelle : action à 25 $, +20 % ou −20 % dans un an. r = 6 % (continu). Call à 1 an, K = 25 $. Delta ?",
+    ["0,25", "0,50", "0,20", "1,00"], 1,
+    "Payoffs : 5 (à 30) ou 0 (à 20). δ = 5 / 10 = <b>0,50</b>. B = 10 · e^(−0,06) ≈ 9,42 ➜ C = 12,50 − 9,42 ≈ 3,08 $."),
+
+  vid("s6-v9", "s6", "Les 5 boutons du prix d'une option 🎛️", [
+    ["Le prix de l'action : quand il monte, le call gagne, le put perd.",
+      E("🎛️") + TAG("1 · S") + VS(`Call<br><b>${g("↑")}</b>`, `Put<br><b>${p("↓")}</b>`)],
+    ["Le prix d'exercice : plus il est élevé, moins le call rapporte et plus le put rapporte.",
+      TAG("2 · K") + VS(`Call<br><b>${p("↓")}</b>`, `Put<br><b>${g("↑")}</b>`)],
+    ["L'échéance et la volatilité : plus de temps ou plus de volatilité, c'est plus de potentiel de gain, alors que la perte reste plafonnée à la prime. Les deux montent.",
+      TAG("3 · T  &  4 · σ") + VS(`Call<br><b>${g("↑")}</b>`, `Put<br><b>${g("↑")}</b>`)],
+    ["Le taux d'intérêt : un taux plus élevé réduit la valeur actuelle de K. Bon pour les calls, mauvais pour les puts.",
+      TAG("5 · r") + VS(`Call<br><b>${g("↑")}</b>`, `Put<br><b>${p("↓")}</b>`)],
+    ["Le piège classique : le rendement espéré de l'action n'est PAS dans la liste. Seule sa volatilité compte.",
+      E("🪤") + B(`Rendement espéré ${p("❌")}<br>Volatilité ${g("✅")}`)],
+  ], ["BSM"]),
+
+  flash("s6-f4", "s6", "Valeur intrinsèque vs valeur temps ?",
+    "<b>Intrinsèque</b> = max(S − K, 0) : ce que rapporterait l'exercice maintenant.<br><br><b>Temps</b> = prix − intrinsèque. Disparaît à l'échéance.<br>S &gt; K : dans la monnaie · S = K : à la monnaie · S &lt; K : hors de la monnaie.",
+    "La valeur intrinsèque, c'est ce que rapporterait l'exercice immédiat. La valeur temps, c'est le reste du prix, qui disparaît à l'échéance."),
+
+  quiz("s6-q8", "s6", "Deux actions ont la même volatilité. L'une a un rendement espéré de 15 %, l'autre de 3 %. Leurs calls (même S, K, T)…",
+    ["Celui à 15 % vaut plus", "Celui à 3 % vaut plus", "Valent la même chose", "Impossible à dire"], 2,
+    "Le rendement espéré n'entre pas dans Black-Scholes : mêmes S, K, T, r et σ ➜ <b>même prix</b>."),
+);

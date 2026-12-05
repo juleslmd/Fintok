@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FinTok">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<title>FinTok</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Écran de démarrage (nécessaire pour débloquer le son sur iOS) -->
+  <div id="splash">
+    <div class="logo">Fin<span>Tok</span></div>
+    <p class="sub" id="courseTitle"></p>
+    <button id="startBtn">▶︎ Commencer</button>
+    <p class="tip">🎧 Astuce : pour une voix plus naturelle, télécharge une voix française « Premium » ou « Améliorée » dans Réglages → Accessibilité → Contenu énoncé → Voix.</p>
+  </div>
+
+  <!-- En-tête -->
+  <header id="top">
+    <div class="stat" id="streak">🔥 0</div>
+    <nav>
+      <button class="tab active" data-tab="feed">Pour toi</button>
+      <button class="tab" data-tab="favs">Favoris</button>
+    </nav>
+    <div class="stat" id="xp">⭐ 0</div>
+  </header>
+
+  <main id="feed"></main>
+
+  <!-- Panneaux -->
+  <section id="favs" class="panel hidden">
+    <h2>❤️ Mes favoris</h2>
+    <div id="favList"></div>
+  </section>
+  <section id="chapters" class="panel hidden">
+    <h2>🎙️ Voix</h2>
+    <div id="voiceBox"></div>
+    <p class="vtip">Les voix « Premium » ou « Améliorée » sont les plus naturelles. Pour en ajouter : Réglages → Accessibilité → Contenu énoncé → Voix → Français.</p>
+    <h2>📚 Chapitres</h2>
+    <div id="chapList"></div>
+    <button class="close" data-close="chapters">Fermer</button>
+  </section>
+
+  <div id="toast"></div>
+  <script src="content.js"></script>
+  <script src="content/s1.js"></script>
+  <script src="content/s2.js"></script>
+  <script src="content/s3.js"></script>
+  <script src="content/s4.js"></script>
+  <script src="content/s5.js"></script>
+  <script src="content/s6.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
