@@ -1,5 +1,5 @@
 // Cache hors-ligne : l'app marche sans connexion après la 1re ouverture.
-const V = 'fintok-v6';
+const V = 'fintok-v7';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'content.js', 'manifest.webmanifest', 'icon-512.png', 'content/s1.js', 'content/s2.js', 'content/s3.js', 'content/s4.js', 'content/s5.js', 'content/s6.js', 'content/stories.js', 'speech.js', 'audio/index.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => {

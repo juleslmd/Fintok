@@ -392,8 +392,8 @@
     if (!started) return;
     entries.forEach(en => {
       if (en.isIntersecting && en.target !== current) {
-        if (current) apis.get(current).deactivate();
-        current = en.target;
+        if (current) { apis.get(current).deactivate(); current.classList.remove('active'); }
+        current = en.target; current.classList.add('active');
         apis.get(current).activate();
       }
     });
@@ -472,7 +472,7 @@
     AUD.el.src = SILENT; AUD.el.play().catch(() => {}); delete AUD.el.dataset.f;
     $('#splash').classList.add('gone');
     started = true;
-    current = feed.firstElementChild;
+    current = feed.firstElementChild; current.classList.add('active');
     setTimeout(() => apis.get(current).activate(), 300);
   };
 
