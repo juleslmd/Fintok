@@ -84,24 +84,25 @@
 
   /* ---------- Voix naturelle FinTok (audio pré-généré avec Piper) ---------- */
   const NEURAL = '__fintok';
-  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
-  const AUD = { idx: null, el: new Audio(), blobs: new Map(), poll: null };
-  AUD.el.preload = 'auto'; AUD.el.setAttribute('playsinline', '');
-  fetch('audio/index.json').then(r => (r.ok ? r.json() : null)).then(j => { AUD.idx = j; renderVoices(); }).catch(() => {});
+  // 0,1 s de vrai silence (sert à « déverrouiller » le son d'iOS au premier tap)
+  const SILENT = (() => {
+    const n = 2205, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 22050, true); v.setUint32(28, 44100, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    let bin = ''; new Uint8Array(buf).forEach(x => (bin += String.fromCharCode(x)));
+    return 'data:audio/wav;base64,' + btoa(bin);
+  })();
+  const AUD = { idx: null, el: new Audio(), poll: null, status: 'chargement…' };
+  AUD.el.preload = 'auto'; AUD.el.setAttribute('playsinline', ''); AUD.el.setAttribute('webkit-playsinline', '');
+  function setStatus(t) { AUD.status = t; const n = $('#audioStatus'); if (n) n.textContent = 'Voix FinTok : ' + t; }
+  fetch('audio/index.json', { cache: 'no-cache' })
+    .then(r => (r.ok ? r.json() : Promise.reject('index ' + r.status)))
+    .then(j => { AUD.idx = j; setStatus('prête ✅'); renderVoices(); })
+    .catch(e => setStatus('introuvable (' + e + ')'));
   const useNeural = () => !!AUD.idx && load('voice', NEURAL) === NEURAL;
   const clipFor = t => (useNeural() && AUD.idx[t]) || null;
-  function audioUrl(file) {
-    if (!AUD.blobs.has(file)) AUD.blobs.set(file, fetch('audio/' + file)
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-      .then(b => URL.createObjectURL(b))
-      .catch(e => { AUD.blobs.delete(file); throw e; }));
-    return AUD.blobs.get(file);
-  }
-  // précharge l'audio du chapitre d'une carte (appelé pour la carte suivante)
-  function prefetch(el) {
-    const card = el && byId[el.dataset.id]; if (!card || !useNeural()) return;
-    const c = AUD.idx[window.FinSpeech.lines(card)[0]]; if (c) audioUrl(c[0]).catch(() => {});
-  }
 
   // durée d'une phrase (barre de progression, mode muet) : exacte si l'audio existe, sinon estimée
   const estimate = txt => {
@@ -121,35 +122,45 @@
     let fired = false, mode = 'audio';
     const once = () => { if (!fired && tok === speakTok) { fired = true; clearTimeout(speakTimer); clearInterval(AUD.poll); done && done(); } };
     const clip = !S.muted && clipFor(text);
-    if (current) prefetch(current.nextElementSibling);
     if (!clip) return system();
 
     const [file, a, b] = clip, el = AUD.el;
     const alive = () => tok === speakTok && mode === 'audio';
-    speakTimer = setTimeout(() => { if (alive()) system(); }, 9000); // réseau trop lent : voix de l'appareil
-    audioUrl(file)
-      .then(url => new Promise((res, rej) => {
-        if (!alive()) return;
-        if (el.dataset.f === file && el.readyState >= 1) return res();
-        el.dataset.f = file; el.src = url;
-        el.addEventListener('loadedmetadata', res, { once: true });
-        el.addEventListener('error', rej, { once: true });
-        el.load();
+    const fail = why => { if (alive()) { clearTimeout(speakTimer); setStatus('problème (' + why + ') · voix de l\'iPhone utilisée'); system(); } };
+    speakTimer = setTimeout(() => fail('réseau trop lent'), 15000);
+    new Promise((res, rej) => {
+      if (el.dataset.f === file && el.readyState >= 1) return res();
+      el.dataset.f = file;
+      const ok = () => { el.removeEventListener('error', ko); res(); };
+      const ko = () => { el.removeEventListener('loadedmetadata', ok); delete el.dataset.f; rej('fichier, code ' + (el.error ? el.error.code : '?')); };
+      el.addEventListener('loadedmetadata', ok, { once: true });
+      el.addEventListener('error', ko, { once: true });
+      el.src = 'audio/' + file; el.load();
+    })
+      .then(() => new Promise(res => {
+        // se placer au début de la phrase ; si cette partie du fichier n'est pas encore accessible, on attend qu'elle arrive
+        const t = Math.max(0, a - 0.02);
+        const reach = () => { const sk = el.seekable; if (sk.length && sk.end(sk.length - 1) >= t) el.currentTime = t; };
+        const stop = () => { clearInterval(iv); el.removeEventListener('seeked', check); el.removeEventListener('progress', check); };
+        const check = () => { if (!alive()) return stop(); if (Math.abs(el.currentTime - t) < 0.3) { stop(); res(); } else reach(); };
+        el.addEventListener('seeked', check); el.addEventListener('progress', check);
+        const iv = setInterval(check, 250);
+        reach(); check();
       }))
       .then(() => {
         if (!alive()) return;
-        el.currentTime = Math.max(0, a - 0.02);
-        el.playbackRate = S.speed;
+        el.defaultPlaybackRate = el.playbackRate = S.speed;
         return el.play().then(() => {
           if (!alive()) { el.pause(); return; }
-          clearTimeout(speakTimer);
+          clearTimeout(speakTimer); setStatus('prête ✅');
+          el.playbackRate = S.speed;
           speakTimer = setTimeout(once, ((b - a) * 1000 + 4000) / S.speed);
           AUD.poll = setInterval(() => {
             if (el.currentTime >= b + 0.08 || el.ended) { clearInterval(AUD.poll); el.pause(); once(); }
           }, 40);
         });
       })
-      .catch(() => { if (alive()) { clearTimeout(speakTimer); system(); } });
+      .catch(e => fail((e && e.name) || e));
 
     // Voix de l'appareil (secours, ou si l'utilisateur la choisit)
     function system() {
@@ -181,6 +192,7 @@
     if (!vs.length && !AUD.idx) { box.innerHTML = '<small>Aucune voix française trouvée sur cet appareil.</small>'; return; }
     box.innerHTML = `<select id="voiceSel">${AUD.idx ? `<option value="${NEURAL}" ${neural ? 'selected' : ''}>✨ FinTok · voix naturelle</option>` : ''}${vs.map(v => `<option value="${v.name}" ${!neural && voice && v.name === voice.name ? 'selected' : ''}>${v.name}${NOVELTY.test(v.name) ? ' 🤪' : ''} · ${v.lang}</option>`).join('')}</select>
       <button id="voiceTest">▶︎ Tester</button>`;
+    setStatus(AUD.status);
     $('#voiceSel').onchange = e => { save('voice', e.target.value); pickVoice(); speak('Salut ! Voici ma voix pour t\'expliquer la finance.'); };
     $('#voiceTest').onclick = () => speak('La VAN, c\'est la valeur actuelle nette : 1 250 € aujourd\'hui, à 5 %.');
   }
@@ -189,11 +201,11 @@
   let hue = 0;
   function shell(card, opts = {}) {
     const el = document.createElement('section');
-    el.className = 'card ' + card.type;
+    el.className = 'card ' + card.type + (card.story ? ' story' : '');
     el.dataset.id = card.id;
     el.style.setProperty('--h', (hue = (hue + 47) % 360));
     const ch = chapter(card.ch);
-    el.innerHTML = `<div class="bg"></div>
+    el.innerHTML = `<div class="bg"></div>${card.date ? `<div class="ribbon"><b>📰 HISTOIRE VRAIE</b> · ${card.date}</div>` : ''}
       <div class="rail">
         <button class="like ${S.likes.has(card.id) ? 'liked' : ''}"><span class="ic">${S.likes.has(card.id) ? '❤️' : '🤍'}</span>Sauver</button>
         <button class="mute"><span class="ic">${S.muted ? '🔇' : '🔊'}</span>Son</button>
@@ -201,7 +213,7 @@
         <button class="chap"><span class="ic">📚</span>Chapitres</button>
       </div>
       <div class="meta"><div class="handle">${ch.emoji} ${ch.name}</div>
-        <div class="caption">${opts.review ? '🔁 Révision · ' : ''}${card.title || card.type === 'quiz' && 'Quiz rapide ⚡' || card.type === 'flash' && 'Flashcard 🃏' || ''} ${(card.tags || []).map(t => '#' + t).join(' ')}</div></div>`;
+        <div class="caption">${opts.review ? '🔁 Révision · ' : ''}${card.title || card.story && 'Et toi ? 🤔' || card.type === 'quiz' && 'Quiz rapide ⚡' || card.type === 'flash' && 'Flashcard 🃏' || ''} ${(card.tags || []).map(t => '#' + t).join(' ')}</div></div>`;
     return el;
   }
 
@@ -391,9 +403,16 @@
   function buildFeed() {
     // on commence là où on s'était arrêté, et les cartes ratées reviennent en révision
     const missed = C.cards.filter(c => S.missed.has(c.id));
-    let startIdx = C.cards.findIndex(c => !S.seen.has(c.id));
+    let startIdx = C.cards.findIndex(c => !c.story && !S.seen.has(c.id));
     if (startIdx < 0) startIdx = 0;
-    const order = [...C.cards.slice(startIdx), ...C.cards.slice(0, startIdx)];
+    let order = [...C.cards.slice(startIdx), ...C.cards.slice(0, startIdx)];
+    // histoires vraies pas encore vues mais situées avant le point de reprise : on les glisse dans les premières cartes
+    const late = [...new Set(C.cards.slice(0, startIdx).filter(c => c.story && !S.seen.has(c.id)).map(c => c.story))];
+    if (late.length) {
+      const groups = late.map(k => order.filter(c => c.story === k));
+      order = order.filter(c => !late.includes(c.story));
+      groups.forEach((g, k) => order.splice(Math.min(order.length, 3 + k * 8), 0, ...g));
+    }
     order.forEach((c, k) => {
       feed.appendChild(make(c));
       if (k % 4 === 3 && missed.length) feed.appendChild(make(missed.shift(), { review: true }));

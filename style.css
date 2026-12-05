@@ -165,3 +165,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #voiceBox select { flex: 1; min-width: 0; padding: 12px; border-radius: 14px; background: #1c1c1e; color: #fff; border: 1px solid #333; font-size: 15px; }
 #voiceBox button { padding: 12px 14px; border-radius: 14px; background: #fe2c55; color: #fff; font-weight: 800; white-space: nowrap; }
 .vtip { font-size: 13px; opacity: .65; margin-bottom: 24px; line-height: 1.4; }
+
+/* Histoires vraies */
+.card.story .bg { background: radial-gradient(120% 80% at 20% 10%, #7a1022 0%, #2a060d 50%, #000 100%) !important; }
+.card.story .bg::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #ffffff06 0 2px, transparent 2px 4px); }
+.ribbon { position: absolute; z-index: 6; left: 16px; top: calc(env(safe-area-inset-top) + 74px); padding: 6px 10px; border-radius: 8px;
+  background: #fe2c55; color: #fff; font-size: 12px; letter-spacing: .04em; box-shadow: 0 4px 14px #fe2c5566; animation: pop .5s both; }
